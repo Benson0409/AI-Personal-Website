@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>簡柏松 - 個人作品集</title>
+    <!-- 載入 Tailwind CSS (使用 CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 React, ReactDOM, and Babel -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- 載入 Chart.js (用於折線圖) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- 載入 Font Awesome (用於圖標) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <!-- 設定 Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'purple-primary': '#6d28d9',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 頁面切換過渡效果 */
+        .fade-enter {
+            opacity: 0;
+        }
+
+        .fade-enter-active {
+            opacity: 1;
+            transition: opacity 300ms ease-in;
+        }
+
+        .fade-exit {
+            opacity: 1;
+        }
+
+        .fade-exit-active {
+            opacity: 0;
+            transition: opacity 300ms ease-out;
+        }
+
+        /* 專案描述限制行數 */
+        .line-clamp-3 {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 antialiased">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback, useMemo, useRef } = React;
+
+        // --- Gemini API 函式 (使用 gemini-2.5-flash-preview-09-2025 進行文字生成) ---
+        const callGeminiApi = async (systemPrompt, userQuery) => {
+            const apiKey = ""; // API Key provided by the runtime environment
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+
+            let response;
+            let result;
+            const maxRetries = 5;
+            let delay = 1000;
+
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.status === 429 && i < maxRetries - 1) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                        continue;
+                    }
+
+                    result = await response.json();
+                    break;
+                } catch (error) {
+                    console.error("Fetch error:", error);
+                    if (i < maxRetries - 1) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                    throw new Error("Failed to connect to the API after multiple retries.");
+                }
+            }
+
+            if (!response.ok) {
+                const errorDetail = result?.error?.message || response.statusText;
+                throw new Error(`API call failed: ${errorDetail}`);
+            }
+
+            const text = result.candidates?.[0]?.content?.parts?.[0]?.text || "無法生成分析內容。";
+            return text;
+        };
+
+        // --- 網站所有數據內容 (中英雙語) ---
+        const portfolioData = {
+            zh: {
+                name: "簡柏松 (Benson Chien)",
+                title: "遊戲與AI開發者 | 數位科技設計碩士生",
+                summary: "我是簡柏松，目前就讀國立臺北教育大學玩具與遊戲設計碩士班。擁有 C# 與 Unity 的紮實開發背景，並將重心擴展至人工智慧、後端開發與資料分析。我熱衷於將創意概念轉化為可運行的系統，並享受解決複雜問題的過程。具備跨領域能力，能以設計師與工程師的視角完成專案。",
+                githubUrl: "https://github.com/Benson0409",
+                contactEmail: "benson5508@gmail.com",
+                sections: {
+                    about: "個人簡介",
+                    experience: "個人經歷",
+                    skills: "技術技能",
+                    projects: "專案作品",
+                    academics: "學術成就",
+                },
+                skills: [
+                    { category: "程式語言", items: ["C#", "Python", "SwiftUI", "C/C++", "HTML/CSS/JS"] },
+                    { category: "遊戲開發與框架", items: ["Unity (核心)", "ARFoundation", "ARKit", "Xcode"] },
+                    { category: "後端與資料", items: ["Flask", "MySQL", "Docker", "Pandas", "Numpy", "Matplotlib"] },
+                    { category: "版本控制", items: ["Git (GitHub)"] },
+                ],
+                // 根據您提供的履歷和作品集補充的經歷
+                experiences: [
+                    {
+                        title: "系學會會長 (數位科技設計學系)",
+                        company: "國立臺北教育大學",
+                        period: "2022.07 - 2023.06",
+                        description: [
+                            "擔任學生與系上行政之間的溝通橋樑，協助新生融入系上環境。",
+                            "規劃並舉辦多項活動，提升各年級間的交流與團隊凝聚力。",
+                        ],
+                    },
+                    {
+                        title: "iOS Club 創社社長",
+                        company: "國立臺北教育大學",
+                        period: "2022.07 - 2023.06",
+                        description: [
+                            "規劃課程並邀請業界講師教授 Swift，推動學生參與行動應用創新賽。",
+                            "成功鼓勵學生透過實作競賽累積作品與實務能力。",
+                        ],
+                    },
+                    {
+                        title: "校園 CEO 行銷實習生",
+                        company: "華碩電腦 (ASUS)",
+                        period: "2023.07 - 2023.09",
+                        description: [
+                            "發想與製作結合同期節慶的產品創意貼文以提升曝光度。",
+                            "協助每月報帳及文件統整，確保行政流程順暢。",
+                        ],
+                    },
+                ],
+                academicSummary: [
+                    { institution: "國立臺北教育大學", degree: "玩具與遊戲設計碩士班", period: "2024.09 - 至今" },
+                    { institution: "國立臺北教育大學", degree: "數位科技設計學系 學士", period: "2020.09 - 2024.07" },
+                ],
+                // 新增每學期成績數據 (根據成績單數據大致推估，實際數值請自行調整)
+                semesterGrades: {
+                    labels: ["109-1", "109-2", "110-1", "110-2", "111-1", "111-2", "112-1", "112-2", "碩1-1"],
+                    data: [83.00, 84.04, 85.75, 86.44, 86.53, 92.24, 89.00, 93.88, 88.00],
+                },
+                grades: [
+                    { level: "碩士學業總平均 (部分)", gpa: "88.00 / 100", detail: "班級排名：70.37% (19/27)" },
+                    { level: "大學畢業總平均", gpa: "86.11 / 100", detail: "已修習 142 學分" },
+                ],
+                projects: [
+                    {
+                        id: 'forest',
+                        title: "FOURest 季の森",
+                        type: "3D AR 解謎遊戲 (畢業專題)",
+                        tech: "Unity, C#, ARFoundation, XR",
+                        description: "一款以四季為主題的 3D AR 解謎遊戲。作為核心開發者，我負責遊戲的全部程式設計，旨在利用 AR 技術，在現實環境中創造沉浸式的解謎體驗。遊戲的核心玩法包括場景辨識、虛實互動、物件生成與謎題邏輯。",
+                        contribution: "負責所有遊戲邏輯、AR 互動與系統程式設計。實作了場景辨識演算法、多平台 AR 部署以及複雜的狀態機管理，確保遊戲流暢運行。",
+                        link: "作品集內有介紹",
+                        github: null,
+                        images: [
+                            "https://placehold.co/800x450/A0DA8E/FFFFFF?text=FOURest+季の森+-+遊戲主畫面",
+                            "https://placehold.co/800x450/93E4D0/FFFFFF?text=FOURest+季の森+-+AR+互動範例",
+                            "https://placehold.co/800x450/A7C7E7/FFFFFF?text=FOURest+季の森+-+謎題設計",
+                        ],
+                        details: [
+                            { heading: "專案背景與目標", content: "畢業專題，旨在結合藝術與科技，開發一款具有教育意義且富有互動性的 AR 遊戲。目標是展示在虛擬和現實空間中進行複雜互動的可能性。" },
+                            { heading: "技術挑戰", content: "ARFoundation 跨平台部署的相容性、大規模 3D 場景的性能優化、虛實物件精確對齊與互動邏輯的實現，以及複雜謎題狀態的管理。" },
+                            { heading: "主要成就", content: "成功開發了穩定的 AR 核心系統，實現了多種創意 AR 互動機制，並獲得指導教授高度評價。展示了將複雜技術概念轉化為流暢遊戲體驗的能力。" },
+                        ],
+                    },
+                    {
+                        id: 'ga_ads',
+                        title: "GA 自適應難度系統 (論文主題)",
+                        type: "AI 研究專案",
+                        tech: "Python, DEAP, Flask, MySQL, Unity",
+                        description: "實作基於遺傳演算法 (Genetic Algorithm) 的自適應難度調整模型。通過即時分析玩家在 Unity FPS 遊戲中的擊殺數、死亡數、傷害等行為數據，動態調整遊戲難度，以期達到最佳的挑戰性與沉浸感平衡。",
+                        contribution: "設計 GA 模型，建立 Flask API 實現遊戲與後端之間的即時數據通訊，並負責資料庫設計與數據分析管道的建構。",
+                        link: "GitHub 專案 (開發中)",
+                        github: "https://github.com/Benson0409/GA-Adaptive-Difficulty-System",
+                        images: [
+                            "https://placehold.co/800x450/B8B8FF/FFFFFF?text=GA+系統架構圖",
+                            "https://placehold.co/800x450/CCCCFF/FFFFFF?text=Python+後端數據分析",
+                            "https://placehold.co/800x450/DCDCDC/FFFFFF?text=Unity+遊戲介面示意",
+                        ],
+                        details: [
+                            { heading: "研究目的", content: "探索遺傳演算法在遊戲自適應難度調整中的應用，旨在提供更個人化且引人入勝的遊戲體驗，減少玩家挫敗感並保持長期參與度。" },
+                            { heading: "演算法設計", content: "詳細設計了遺傳演算法的染色體編碼、適應度函數（結合玩家多維度數據）、選擇、交叉與變異操作，以有效地探索難度參數空間。" },
+                            { heading: "挑戰與優化", content: "主要挑戰在於如何平衡演算法的收斂速度與調整的平滑性，避免過度頻繁或劇烈的難度變化。透過引入多目標優化與平滑過渡機制來解決。" },
+                        ],
+                    },
+                    {
+                        id: 'earth_guardians',
+                        title: "Earth Guardians - AR 教學卡牌遊戲",
+                        type: "AR 互動應用",
+                        tech: "Unity, ARFoundation, ARKit, ARCore",
+                        description: "一款偵測實體卡牌並觸發互動式 AR 內容的教育遊戲。目標是提高使用者對生態保育的重要性認知，讓學習過程更具趣味性和沉浸感。遊戲中包含多種生物與生態系統的 AR 互動模型，搭配語音導覽。",
+                        contribution: "負責 AR 偵測與內容觸發邏輯開發，實現卡牌辨識與虛擬模型的精確疊加，並實作環境意識教育內容的互動腳本。",
+                        link: "GitHub 專案",
+                        github: "https://github.com/Benson0409/Earth-Guardians-AR-Game",
+                        images: [
+                            "https://placehold.co/800x450/87CEEB/FFFFFF?text=AR+卡牌互動介面",
+                            "https://placehold.co/800x450/ADD8E6/FFFFFF?text=生態模型展示",
+                            "https://placehold.co/800x450/B0E0E6/FFFFFF?text=遊戲教育內容截圖",
+                        ],
+                        details: [
+                            { heading: "教育目標", content: "透過互動式 AR 體驗，提升兒童與青少年對環境保護和生物多樣性的認識，培養其生態公民意識。" },
+                            { heading: "技術實現", content: "利用 Unity ARFoundation 進行跨平台開發，精確識別印有標記的實體卡牌，並在其上方疊加動畫 3D 模型與資訊面板。考量了不同光照條件下的識別穩定性。" },
+                            { heading: "互動設計", content: "設計了多樣的互動模式，如點擊 AR 模型查看資訊、回答問題、以及觀看小型動畫場景，以保持學習的吸引力。" },
+                        ],
+                    },
+                    {
+                        id: 'ntue_app',
+                        title: "國北生活圈 APP",
+                        type: "美食導覽 APP",
+                        tech: "React Native, Expo, JavaScript, Firebase (模擬)",
+                        description: "一款為國立臺北教育大學學生設計、用於查看學校附近美食店家的 APP。功能包含地圖導航、店家種類篩選、收藏與評論系統，旨在方便學生找到並分享周邊美食資訊。",
+                        contribution: "主要負責 APP 的程式架構與功能實現，包括前端 UI/UX 設計、導航邏輯、數據狀態管理，並模擬了後端資料庫的 CRUD 操作。",
+                        link: "作品集內有介紹",
+                        github: "https://github.com/Benson0409/NTUE-Food-App",
+                        images: [
+                            "https://placehold.co/400x800/FFD700/FFFFFF?text=APP+主畫面",
+                            "https://placehold.co/400x800/FFEC8B/FFFFFF?text=店家列表與篩選",
+                            "https://placehold.co/400x800/FFE4B5/FFFFFF?text=評論與收藏功能",
+                        ],
+                        details: [
+                            { heading: "專案動機", content: "為了解決大學生尋找校園周邊美食資訊不便的問題，提供一個整合性的行動應用解決方案。" },
+                            { heading: "技術棧選擇", content: "選擇 React Native 是為了實現跨平台開發，一次撰寫即可在 iOS 和 Android 上運行。Expo 簡化了開發和部署流程。" },
+                            { heading: "功能亮點", content: "地圖整合、基於類別的篩選、用戶評論與評分、以及個人收藏夾功能，提升了應用程式的實用性與用戶黏著度。" },
+                        ],
+                    },
+                    {
+                        id: 'nba_web',
+                        title: "NBA 網頁改編設計 / LBJ 個人網頁",
+                        type: "網頁設計與前端實務",
+                        tech: "HTML, CSS, JavaScript (原生)",
+                        description: "包含 NBA 比分賽程頁面改編和 LeBron James 個人數據網站的練習專案。旨在展示前端排版、響應式視覺設計和數據呈現能力，特別強調了資訊的清晰度與互動性。",
+                        contribution: "完整負責前端頁面的設計與實作，從概念規劃到最終的程式碼撰寫，並確保頁面在不同設備上的視覺一致性。",
+                        link: "作品集內有介紹",
+                        github: "https://github.com/Benson0409/NBA-Web-Redesign",
+                        images: [
+                            "https://placehold.co/800x450/ADD8E6/FFFFFF?text=NBA+比分頁面截圖",
+                            "https://placehold.co/800x450/87CEFA/FFFFFF?text=LBJ+數據網站截圖",
+                            "https://placehold.co/800x450/B0C4DE/FFFFFF?text=響應式設計展示",
+                        ],
+                        details: [
+                            { heading: "設計目標", content: "提升現有 NBA 數據頁面的用戶體驗和視覺吸引力，並為個人偶像設計一個具備專業感和數據展示能力的頁面。" },
+                            { heading: "前端技術應用", content: "純粹使用 HTML、CSS 和 JavaScript 實現所有功能，強調了對基礎前端技術的紮實掌握，包括 DOM 操作、事件處理和動畫效果。" },
+                            { heading: "響應式考量", content: "頁面設計充分考慮了響應式佈局，確保在桌面、平板和手機等不同螢幕尺寸上都能提供最佳的瀏覽體驗。" },
+                        ],
+                    },
+                ],
+                footerText: "感謝您的來訪！此作品集網站是專門為您設計的單一檔案應用程式。",
+            },
+            en: {
+                name: "Po-Sung Chien (Benson Chien)",
+                title: "Game & AI Developer | Master's Student in Digital Tech Design",
+                summary: "I am a master's student in Toy and Game Design at National Taipei University of Education (NTUE). With a solid background in C# and Unity development, I have expanded my focus to include Artificial Intelligence, backend development, and data analysis. I am passionate about translating creative concepts into functional systems and enjoy the process of solving complex problems. I possess interdisciplinary skills, allowing me to approach projects from both a designer's and an engineer's perspective.",
+                githubUrl: "https://github.com/Benson0409",
+                contactEmail: "benson5508@gmail.com",
+                sections: {
+                    about: "About Me",
+                    experience: "Experience",
+                    skills: "Technical Skills",
+                    projects: "Projects",
+                    academics: "Academic Achievements",
+                },
+                skills: [
+                    { category: "Programming Languages", items: ["C#", "Python", "SwiftUI", "C/C++", "HTML/CSS/JS"] },
+                    { category: "Game Development & Frameworks", items: ["Unity (Core)", "ARFoundation", "ARKit", "Xcode"] },
+                    { category: "Backend & Data", items: ["Flask", "MySQL", "Docker", "Pandas", "Numpy", "Matplotlib"] },
+                    { category: "Version Control", items: ["Git (GitHub)"] },
+                ],
+                experiences: [
+                    {
+                        title: "Student Association President (Digital Technology Design)",
+                        company: "National Taipei University of Education",
+                        period: "Jul 2022 - Jun 2023",
+                        description: [
+                            "Served as the communication bridge between students and department administration, assisting new students with integration.",
+                            "Planned and organized multiple events to enhance communication and team cohesion among different grades.",
+                        ],
+                    },
+                    {
+                        title: "Founder of iOS Club",
+                        company: "National Taipei University of Education",
+                        period: "Jul 2022 - Jun 2023",
+                        description: [
+                            "Planned courses and invited industry lecturers to teach Swift, promoting student participation in mobile app innovation competitions.",
+                            "Successfully encouraged students to build portfolios and practical skills through competitions.",
+                        ],
+                    },
+                    {
+                        title: "Campus CEO Marketing Intern",
+                        company: "ASUS Computer Inc.",
+                        period: "Jul 2023 - Sep 2023",
+                        description: [
+                            "Ideated and created creative product posts linked to seasonal events to increase exposure.",
+                            "Assisted with monthly expense reports and document consolidation to ensure smooth administrative processes.",
+                        ],
+                    },
+                ],
+                academicSummary: [
+                    { institution: "National Taipei University of Education", degree: "Master's Program in Toy and Game Design", period: "Sep 2024 - Present" },
+                    { institution: "National Taipei University of Education", degree: "Bachelor's in Digital Technology Design", period: "Sep 2020 - Jul 2024" },
+                ],
+                semesterGrades: {
+                    labels: ["109-1", "109-2", "110-1", "110-2", "111-1", "111-2", "112-1", "112-2", "Master 1-1"],
+                    data: [83.00, 84.04, 85.75, 86.44, 86.53, 92.24, 89.00, 93.88, 88.00], // Replace with actual grades
+                },
+                grades: [
+                    { level: "Master's GPA (Partial)", gpa: "88.00 / 100", detail: "Class Rank: 70.37% (19/27)" },
+                    { level: "Undergraduate Final GPA", gpa: "86.11 / 100", detail: "Completed 142 credits" },
+                ],
+                projects: [
+                    {
+                        id: 'forest',
+                        title: "FOURest 季の森",
+                        type: "3D AR Puzzle Game (Graduation Project)",
+                        tech: "Unity, C#, ARFoundation, XR",
+                        description: "A 3D AR puzzle game themed around the four seasons. As a core developer, I was responsible for all game programming, aiming to create an immersive puzzle experience in real-world environments using AR technology. Core gameplay includes scene recognition, mixed reality interaction, object generation, and puzzle logic.",
+                        contribution: "Responsible for all game logic, AR interaction, and system programming. Implemented scene recognition algorithms, cross-platform AR deployment, and complex state machine management to ensure smooth game operation.",
+                        link: "Featured in Portfolio",
+                        github: null,
+                        images: [
+                            "https://placehold.co/800x450/A0DA8E/FFFFFF?text=FOURest+Game+Screenshot+1",
+                            "https://placehold.co/800x450/93E4D0/FFFFFF?text=FOURest+AR+Interaction+Example",
+                            "https://placehold.co/800x450/A7C7E7/FFFFFF?text=FOURest+Puzzle+Design",
+                        ],
+                        details: [
+                            { heading: "Project Background and Goals", content: "A graduation project aiming to combine art and technology to develop an educational and interactive AR game. The goal was to demonstrate the possibilities of complex interactions in virtual and real spaces." },
+                            { heading: "Technical Challenges", content: "Compatibility of ARFoundation for cross-platform deployment, performance optimization for large 3D scenes, precise alignment of virtual and real objects, implementation of interaction logic, and management of complex puzzle states." },
+                            { heading: "Key Achievements", content: "Successfully developed a stable AR core system, implemented various innovative AR interaction mechanisms, and received high praise from the supervising professor. Demonstrated the ability to translate complex technical concepts into a smooth gaming experience." },
+                        ],
+                    },
+                    {
+                        id: 'ga_ads',
+                        title: "GA Adaptive Difficulty System (Thesis Topic)",
+                        type: "AI Research Project",
+                        tech: "Python, DEAP, Flask, MySQL, Unity",
+                        description: "Implementation of a Genetic Algorithm (GA)-based adaptive difficulty adjustment model. It dynamically adjusts game difficulty in real-time by analyzing player behavior data (kills, deaths, damage) in a Unity FPS game, aiming to balance challenge and immersion.",
+                        contribution: "Designed the GA model, built the Flask API for real-time data communication between the game and backend, and was responsible for database design and data analysis pipeline construction.",
+                        link: "GitHub Project (In Development)",
+                        github: "https://github.com/Benson0409/GA-Adaptive-Difficulty-System",
+                        images: [
+                            "https://placehold.co/800x450/B8B8FF/FFFFFF?text=GA+System+Architecture",
+                            "https://placehold.co/800x450/CCCCFF/FFFFFF?text=Python+Backend+Data+Analysis",
+                            "https://placehold.co/800x450/DCDCDC/FFFFFF?text=Unity+Game+Interface",
+                        ],
+                        details: [
+                            { heading: "Research Objective", content: "To explore the application of genetic algorithms in adaptive game difficulty adjustment, aiming to provide a more personalized and engaging gaming experience, reduce player frustration, and maintain long-term engagement." },
+                            { heading: "Algorithm Design", content: "Detailed design of the genetic algorithm's chromosome encoding, fitness function (combining multi-dimensional player data), selection, crossover, and mutation operations to effectively explore the difficulty parameter space." },
+                            { heading: "Challenges and Optimization", content: "The main challenge was balancing the algorithm's convergence speed with the smoothness of adjustments, avoiding overly frequent or drastic difficulty changes. This was addressed by introducing multi-objective optimization and smooth transition mechanisms." },
+                        ],
+                    },
+                    {
+                        id: 'earth_guardians',
+                        title: "Earth Guardians - AR Educational Card Game",
+                        type: "AR Interactive Application",
+                        tech: "Unity, ARFoundation, ARKit, ARCore",
+                        description: "An educational game that detects physical cards and triggers interactive AR content. The goal is to raise user awareness of the importance of ecological conservation, making learning more engaging and immersive. The game features interactive AR models of various creatures and ecosystems, accompanied by voice narration.",
+                        contribution: "Developed AR detection and content trigger logic, implemented precise overlay of virtual models onto identified cards, and scripted interactive environmental education content.",
+                        link: "GitHub Project",
+                        github: "https://github.com/Benson0409/Earth-Guardians-AR-Game",
+                        images: [
+                            "https://placehold.co/800x450/87CEEB/FFFFFF?text=AR+Card+Interaction+UI",
+                            "https://placehold.co/800x450/ADD8E6/FFFFFF?text=Ecosystem+Model+Display",
+                            "https://placehold.co/800x450/B0E0E6/FFFFFF?text=Game+Education+Content",
+                        ],
+                        details: [
+                            { heading: "Educational Goals", content: "To enhance children's and teenagers' awareness of environmental protection and biodiversity through interactive AR experiences, fostering their ecological citizenship." },
+                            { heading: "Technical Implementation", content: "Utilized Unity ARFoundation for cross-platform development, accurately identifying physical cards with markers and overlaying animated 3D models and information panels. Stability of recognition under various lighting conditions was considered." },
+                            { heading: "Interaction Design", content: "Designed diverse interaction modes, such as tapping AR models for information, answering questions, and watching small animated scenes, to maintain learning appeal." },
+                        ],
+                    },
+                    {
+                        id: 'ntue_app',
+                        title: "National Taipei Living Circle APP",
+                        type: "Local Food Guide APP",
+                        tech: "React Native, Expo, JavaScript, Firebase (模擬)",
+                        description: "An application designed for students of National Taipei University of Education to view local restaurants near the campus. Features include map navigation, restaurant type filtering, favorites, and a review system, aiming to help students find and share local food information conveniently.",
+                        contribution: "Primarily responsible for the APP's code architecture and feature implementation, including frontend UI/UX design, navigation logic, data state management, and simulated backend database CRUD operations.",
+                        link: "作品集內有介紹",
+                        github: "https://github.com/Benson0409/NTUE-Food-App",
+                        images: [
+                            "https://placehold.co/400x800/FFD700/FFFFFF?text=APP+Main+Screen",
+                            "https://placehold.co/400x800/FFEC8B/FFFFFF?text=Restaurant+List+and+Filter",
+                            "https://placehold.co/400x800/FFE4B5/FFFFFF?text=Reviews+and+Favorites",
+                        ],
+                        details: [
+                            { heading: "專案動機", content: "為了解決大學生尋找校園周邊美食資訊不便的問題，提供一個整合性的行動應用解決方案。" },
+                            { heading: "技術棧選擇", content: "選擇 React Native 是為了實現跨平台開發，一次撰寫即可在 iOS 和 Android 上運行。Expo 簡化了開發和部署流程。" },
+                            { heading: "功能亮點", content: "地圖整合、基於類別的篩選、用戶評論與評分、以及個人收藏夾功能，提升了應用程式的實用性與用戶黏著度。" },
+                        ],
+                    },
+                    {
+                        id: 'nba_web',
+                        title: "NBA 網頁改編設計 / LBJ 個人網頁",
+                        type: "網頁設計與前端實務",
+                        tech: "HTML, CSS, JavaScript (原生)",
+                        description: "包含 NBA 比分賽程頁面改編和 LeBron James 個人數據網站的練習專案。旨在展示前端排版、響應式視覺設計和數據呈現能力，特別強調了資訊的清晰度與互動性。",
+                        contribution: "完整負責前端頁面的設計與實作，從概念規劃到最終的程式碼撰寫，並確保頁面在不同設備上的視覺一致性。",
+                        link: "作品集內有介紹",
+                        github: "https://github.com/Benson0409/NBA-Web-Redesign",
+                        images: [
+                            "https://placehold.co/800x450/ADD8E6/FFFFFF?text=NBA+Scores+Page",
+                            "https://placehold.co/800x450/87CEFA/FFFFFF?text=LBJ+Stats+Website",
+                            "https://placehold.co/800x450/B0C4DE/FFFFFF?text=Responsive+Design+Showcase",
+                        ],
+                        details: [
+                            { heading: "設計目標", content: "提升現有 NBA 數據頁面的用戶體驗和視覺吸引力，並為個人偶像設計一個具備專業感和數據展示能力的頁面。" },
+                            { heading: "前端技術應用", content: "純粹使用 HTML、CSS 和 JavaScript 實現所有功能，強調了對基礎前端技術的紮實掌握，包括 DOM 操作、事件處理和動畫效果。" },
+                            { heading: "響應式考量", content: "頁面設計充分考慮了響應式佈局，確保在桌面、平板和手機等不同螢幕尺寸上都能提供最佳的瀏覽體驗。" },
+                        ],
+                    },
+                ],
+                footerText: "感謝您的來訪！此作品集網站是專門為您設計的單一檔案應用程式。",
+            },
+            en: {
+                name: "Po-Sung Chien (Benson Chien)",
+                title: "Game & AI Developer | Master's Student in Digital Tech Design",
+                summary: "I am a master's student in Toy and Game Design at National Taipei University of Education (NTUE). With a solid background in C# and Unity development, I have expanded my focus to include Artificial Intelligence, backend development, and data analysis. I am passionate about translating creative concepts into functional systems and enjoy the process of solving complex problems. I possess interdisciplinary skills, allowing me to approach projects from both a designer's and an engineer's perspective.",
+                githubUrl: "https://github.com/Benson0409",
+                contactEmail: "benson5508@gmail.com",
+                sections: {
+                    about: "About Me",
+                    experience: "Experience",
+                    skills: "Technical Skills",
+                    projects: "Projects",
+                    academics: "Academic Achievements",
+                },
+                skills: [
+                    { category: "Programming Languages", items: ["C#", "Python", "SwiftUI", "C/C++", "HTML/CSS/JS"] },
+                    { category: "Game Development & Frameworks", items: ["Unity (Core)", "ARFoundation", "ARKit", "Xcode"] },
+                    { category: "Backend & Data", items: ["Flask", "MySQL", "Docker", "Pandas", "Numpy", "Matplotlib"] },
+                    { category: "Version Control", items: ["Git (GitHub)"] },
+                ],
+                experiences: [
+                    {
+                        title: "Student Association President (Digital Technology Design)",
+                        company: "National Taipei University of Education",
+                        period: "Jul 2022 - Jun 2023",
+                        description: [
+                            "Served as the communication bridge between students and department administration, assisting new students with integration.",
+                            "Planned and organized multiple events to enhance communication and team cohesion among different grades.",
+                        ],
+                    },
+                    {
+                        title: "Founder of iOS Club",
+                        company: "National Taipei University of Education",
+                        period: "Jul 2022 - Jun 2023",
+                        description: [
+                            "Planned courses and invited industry lecturers to teach Swift, promoting student participation in mobile app innovation competitions.",
+                            "Successfully encouraged students to build portfolios and practical skills through competitions.",
+                        ],
+                    },
+                    {
+                        title: "Campus CEO Marketing Intern",
+                        company: "ASUS Computer Inc.",
+                        period: "Jul 2023 - Sep 2023",
+                        description: [
+                            "Ideated and created creative product posts linked to seasonal events to increase exposure.",
+                            "Assisted with monthly expense reports and document consolidation to ensure smooth administrative processes.",
+                        ],
+                    },
+                ],
+                academicSummary: [
+                    { institution: "National Taipei University of Education", degree: "Master's Program in Toy and Game Design", period: "Sep 2024 - Present" },
+                    { institution: "National Taipei University of Education", degree: "Bachelor's in Digital Technology Design", period: "Sep 2020 - Jul 2024" },
+                ],
+                semesterGrades: {
+                    labels: ["109-1", "109-2", "110-1", "110-2", "111-1", "111-2", "112-1", "112-2", "Master 1-1"],
+                    data: [83.00, 84.04, 85.75, 86.44, 86.53, 92.24, 89.00, 93.88, 88.00], // Replace with actual grades
+                },
+                grades: [
+                    { level: "Master's GPA (Partial)", gpa: "88.00 / 100", detail: "Class Rank: 70.37% (19/27)" },
+                    { level: "Undergraduate Final GPA", gpa: "86.11 / 100", detail: "Completed 142 credits" },
+                ],
+                projects: [
+                    {
+                        id: 'forest',
+                        title: "FOURest 季の森",
+                        type: "3D AR Puzzle Game (Graduation Project)",
+                        tech: "Unity, C#, ARFoundation, XR",
+                        description: "A 3D AR puzzle game themed around the four seasons. As a core developer, I was responsible for all game programming, aiming to create an immersive puzzle experience in real-world environments using AR technology. Core gameplay includes scene recognition, mixed reality interaction, object generation, and puzzle logic.",
+                        contribution: "Responsible for all game logic, AR interaction, and system programming. Implemented scene recognition algorithms, cross-platform AR deployment, and complex state machine management to ensure smooth game operation.",
+                        link: "Featured in Portfolio",
+                        github: null,
+                        images: [
+                            "https://placehold.co/800x450/A0DA8E/FFFFFF?text=FOURest+Game+Screenshot+1",
+                            "https://placehold.co/800x450/93E4D0/FFFFFF?text=FOURest+AR+Interaction+Example",
+                            "https://placehold.co/800x450/A7C7E7/FFFFFF?text=FOURest+Puzzle+Design",
+                        ],
+                        details: [
+                            { heading: "Project Background and Goals", content: "A graduation project aiming to combine art and technology to develop an educational and interactive AR game. The goal was to demonstrate the possibilities of complex interactions in virtual and real spaces." },
+                            { heading: "Technical Challenges", content: "Compatibility of ARFoundation for cross-platform deployment, performance optimization for large 3D scenes, precise alignment of virtual and real objects, implementation of interaction logic, and management of complex puzzle states." },
+                            { heading: "Key Achievements", content: "Successfully developed a stable AR core system, implemented various innovative AR interaction mechanisms, and received high praise from the supervising professor. Demonstrated the ability to translate complex technical concepts into a smooth gaming experience." },
+                        ],
+                    },
+                    {
+                        id: 'ga_ads',
+                        title: "GA Adaptive Difficulty System (Thesis Topic)",
+                        type: "AI Research Project",
+                        tech: "Python, DEAP, Flask, MySQL, Unity",
+                        description: "Implementation of a Genetic Algorithm (GA)-based adaptive difficulty adjustment model. It dynamically adjusts game difficulty in real-time by analyzing player behavior data (kills, deaths, damage) in a Unity FPS game, aiming to balance challenge and immersion.",
+                        contribution: "Designed the GA model, built the Flask API for real-time data communication between the game and backend, and was responsible for database design and data analysis pipeline construction.",
+                        link: "GitHub Project (In Development)",
+                        github: "https://github.com/Benson0409/GA-Adaptive-Difficulty-System",
+                        images: [
+                            "https://placehold.co/800x450/B8B8FF/FFFFFF?text=GA+System+Architecture",
+                            "https://placehold.co/800x450/CCCCFF/FFFFFF?text=Python+Backend+Data+Analysis",
+                            "https://placehold.co/800x450/DCDCDC/FFFFFF?text=Unity+Game+Interface",
+                        ],
+                        details: [
+                            { heading: "Research Objective", content: "To explore the application of genetic algorithms in adaptive game difficulty adjustment, aiming to provide a more personalized and engaging gaming experience, reduce player frustration, and maintain long-term engagement." },
+                            { heading: "Algorithm Design", content: "Detailed design of the genetic algorithm's chromosome encoding, fitness function (combining multi-dimensional player data), selection, crossover, and mutation operations to effectively explore the difficulty parameter space." },
+                            { heading: "Challenges and Optimization", content: "The main challenge was balancing the algorithm's convergence speed with the smoothness of adjustments, avoiding overly frequent or drastic difficulty changes. This was addressed by introducing multi-objective optimization and smooth transition mechanisms." },
+                        ],
+                    },
+                    {
+                        id: 'earth_guardians',
+                        title: "Earth Guardians - AR Educational Card Game",
+                        type: "AR Interactive Application",
+                        tech: "Unity, ARFoundation, ARKit, ARCore",
+                        description: "An educational game that detects physical cards and triggers interactive AR content. The goal is to raise user awareness of the importance of ecological conservation, making learning more engaging and immersive. The game features interactive AR models of various creatures and ecosystems, accompanied by voice narration.",
+                        contribution: "Developed AR detection and content trigger logic, implemented precise overlay of virtual models onto identified cards, and scripted interactive environmental education content.",
+                        link: "GitHub Project",
+                        github: "https://github.com/Benson0409/Earth-Guardians-AR-Game",
+                        images: [
+                            "https://placehold.co/800x450/87CEEB/FFFFFF?text=AR+Card+Interaction+UI",
+                            "https://placehold.co/800x450/ADD8E6/FFFFFF?text=Ecosystem+Model+Display",
+                            "https://placehold.co/800x450/B0E0E6/FFFFFF?text=Game+Education+Content",
+                        ],
+                        details: [
+                            { heading: "Educational Goals", content: "To enhance children's and teenagers' awareness of environmental protection and biodiversity through interactive AR experiences, fostering their ecological citizenship." },
+                            { heading: "Technical Implementation", content: "Utilized Unity ARFoundation for cross-platform development, accurately identifying physical cards with markers and overlaying animated 3D models and information panels. Stability of recognition under various lighting conditions was considered." },
+                            { heading: "Interaction Design", content: "Designed diverse interaction modes, such as tapping AR models for information, answering questions, and watching small animated scenes, to maintain learning appeal." },
+                        ],
+                    },
+                    {
+                        id: 'ntue_app',
+                        title: "National Taipei Living Circle APP",
+                        type: "Local Food Guide APP",
+                        tech: "React Native, Expo, JavaScript, Firebase (模擬)",
+                        description: "An application designed for students of National Taipei University of Education to view local restaurants near the campus. Features include map navigation, restaurant type filtering, favorites, and a review system, aiming to help students find and share local food information conveniently.",
+                        contribution: "Primarily responsible for the APP's code architecture and feature implementation, including frontend UI/UX design, navigation logic, data state management, and simulated backend database CRUD operations.",
+                        link: "作品集內有介紹",
+                        github: "https://github.com/Benson0409/NTUE-Food-App",
+                        images: [
+                            "https://placehold.co/400x800/FFD700/FFFFFF?text=APP+Main+Screen",
+                            "https://placehold.co/400x800/FFEC8B/FFFFFF?text=Restaurant+List+and+Filter",
+                            "https://placehold.co/400x800/FFE4B5/FFFFFF?text=Reviews+and+Favorites",
+                        ],
+                        details: [
+                            { heading: "專案動機", content: "為了解決大學生尋找校園周邊美食資訊不便的問題，提供一個整合性的行動應用解決方案。" },
+                            { heading: "技術棧選擇", content: "選擇 React Native 是為了實現跨平台開發，一次撰寫即可在 iOS 和 Android 上運行。Expo 簡化了開發和部署流程。" },
+                            { heading: "功能亮點", content: "地圖整合、基於類別的篩選、用戶評論與評分、以及個人收藏夾功能，提升了應用程式的實用性與用戶黏著度。" },
+                        ],
+                    },
+                    {
+                        id: 'nba_web',
+                        title: "NBA 網頁改編設計 / LBJ 個人網頁",
+                        type: "網頁設計與前端實務",
+                        tech: "HTML, CSS, JavaScript (原生)",
+                        description: "包含 NBA 比分賽程頁面改編和 LeBron James 個人數據網站的練習專案。旨在展示前端排版、響應式視覺設計和數據呈現能力，特別強調了資訊的清晰度與互動性。",
+                        contribution: "完整負責前端頁面的設計與實作，從概念規劃到最終的程式碼撰寫，並確保頁面在不同設備上的視覺一致性。",
+                        link: "作品集內有介紹",
+                        github: "https://github.com/Benson0409/NBA-Web-Redesign",
+                        images: [
+                            "https://placehold.co/800x450/ADD8E6/FFFFFF?text=NBA+Scores+Page",
+                            "https://placehold.co/800x450/87CEFA/FFFFFF?text=LBJ+Stats+Website",
+                            "https://placehold.co/800x450/B0C4DE/FFFFFF?text=Responsive+Design+Showcase",
+                        ],
+                        details: [
+                            { heading: "設計目標", content: "提升現有 NBA 數據頁面的用戶體驗和視覺吸引力，並為個人偶像設計一個具備專業感和數據展示能力的頁面。" },
+                            { heading: "前端技術應用", content: "純粹使用 HTML、CSS 和 JavaScript 實現所有功能，強調了對基礎前端技術的紮實掌握，包括 DOM 操作、事件處理和動畫效果。" },
+                            { heading: "響應式考量", content: "頁面設計充分考慮了響應式佈局，確保在桌面、平板和手機等不同螢幕尺寸上都能提供最佳的瀏覽體驗。" },
+                        ],
+                    },
+                ],
+                footerText: "感謝您的來訪！此作品集網站是專門為您設計的單一檔案應用程式。",
+            },
+            en: {
+                name: "Po-Sung Chien (Benson Chien)",
+                title: "Game & AI Developer | Master's Student in Digital Tech Design",
+                summary: "I am a master's student in Toy and Game Design at National Taipei University of Education (NTUE). With a solid background in C# and Unity development, I have expanded my focus to include Artificial Intelligence, backend development, and data analysis. I am passionate about translating creative concepts into functional systems and enjoy the process of solving complex problems. I possess interdisciplinary skills, allowing me to approach projects from both a designer's and an engineer's perspective.",
+                githubUrl: "https://github.com/Benson0409",
+                contactEmail: "benson5508@gmail.com",
+                sections: {
+                    about: "About Me",
+                    experience: "Experience",
+                    skills: "Technical Skills",
+                    projects: "Projects",
+                    academics: "Academic Achievements",
+                },
+                skills: [
+                    { category: "Programming Languages", items: ["C#", "Python", "SwiftUI", "C/C++", "HTML/CSS/JS"] },
+                    { category: "Game Development & Frameworks", items: ["Unity (Core)", "ARFoundation", "ARKit", "Xcode"] },
+                    { category: "Backend & Data", items: ["Flask", "MySQL", "Docker", "Pandas", "Numpy", "Matplotlib"] },
+                    { category: "Version Control", items: ["Git (GitHub)"] },
+                ],
+                experiences: [
+                    {
+                        title: "Student Association President (Digital Technology Design)",
+                        company: "National Taipei University of Education",
+                        period: "Jul 2022 - Jun 2023",
+                        description: [
+                            "Served as the communication bridge between students and department administration, assisting new students with integration.",
+                            "Planned and organized multiple events to enhance communication and team cohesion among different grades.",
+                        ],
+                    },
+                    {
+                        title: "Founder of iOS Club",
+                        company: "National Taipei University of Education",
+                        period: "Jul 2022 - Jun 2023",
+                        description: [
+                            "Planned courses and invited industry lecturers to teach Swift, promoting student participation in mobile app innovation competitions.",
+                            "Successfully encouraged students to build portfolios and practical skills through competitions.",
+                        ],
+                    },
+                    {
+                        title: "Campus CEO Marketing Intern",
+                        company: "ASUS Computer Inc.",
+                        period: "Jul 2023 - Sep 2023",
+                        description: [
+                            "Ideated and created creative product posts linked to seasonal events to increase exposure.",
+                            "Assisted with monthly expense reports and document consolidation to ensure smooth administrative processes.",
+                        ],
+                    },
+                ],
+                academicSummary: [
+                    { institution: "National Taipei University of Education", degree: "Master's Program in Toy and Game Design", period: "Sep 2024 - Present" },
+                    { institution: "National Taipei University of Education", degree: "Bachelor's in Digital Technology Design", period: "Sep 2020 - Jul 2024" },
+                ],
+                semesterGrades: {
+                    labels: ["109-1", "109-2", "110-1", "110-2", "111-1", "111-2", "112-1", "112-2", "Master 1-1"],
+                    data: [83.00, 84.04, 85.75, 86.44, 86.53, 92.24, 89.00, 93.88, 88.00], // Replace with actual grades
+                },
+                grades: [
+                    { level: "Master's GPA (Partial)", gpa: "88.00 / 100", detail: "Class Rank: 70.37% (19/27)" },
+                    { level: "Undergraduate Final GPA", gpa: "86.11 / 100", detail: "Completed 142 credits" },
+                ],
+                projects: [
+                    {
+                        id: 'forest',
+                        title: "FOURest 季の森",
+                        type: "3D AR Puzzle Game (Graduation Project)",
+                        tech: "Unity, C#, ARFoundation, XR",
+                        description: "A 3D AR puzzle game themed around the four seasons. As a core developer, I was responsible for all game programming, aiming to create an immersive puzzle experience in real-world environments using AR technology. Core gameplay includes scene recognition, mixed reality interaction, object generation, and puzzle logic.",
+                        contribution: "Responsible for all game logic, AR interaction, and system programming. Implemented scene recognition algorithms, cross-platform AR deployment, and complex state machine management to ensure smooth game operation.",
+                        link: "Featured in Portfolio",
+                        github: null,
+                        images: [
+                            "https://placehold.co/800x450/A0DA8E/FFFFFF?text=FOURest+Game+Screenshot+1",
+                            "https://placehold.co/800x450/93E4D0/FFFFFF?text=FOURest+AR+Interaction+Example",
+                            "https://placehold.co/800x450/A7C7E7/FFFFFF?text=FOURest+Puzzle+Design",
+                        ],
+                        details: [
+                            { heading: "Project Background and Goals", content: "A graduation project aiming to combine art and technology to develop an educational and interactive AR game. The goal was to demonstrate the possibilities of complex interactions in virtual and real spaces." },
+                            { heading: "Technical Challenges", content: "Compatibility of ARFoundation for cross-platform deployment, performance optimization for large 3D scenes, precise alignment of virtual and real objects, implementation of interaction logic, and management of complex puzzle states." },
+                            { heading: "Key Achievements", content: "Successfully developed a stable AR core system, implemented various innovative AR interaction mechanisms, and received high praise from the supervising professor. Demonstrated the ability to translate complex technical concepts into a smooth gaming experience." },
+                        ],
+                    },
+                    {
+                        id: 'ga_ads',
+                        title: "GA Adaptive Difficulty System (Thesis Topic)",
+                        type: "AI Research Project",
+                        tech: "Python, DEAP, Flask, MySQL, Unity",
+                        description: "Implementation of a Genetic Algorithm (GA)-based adaptive difficulty adjustment model. It dynamically adjusts game difficulty in real-time by analyzing player behavior data (kills, deaths, damage) in a Unity FPS game, aiming to balance challenge and immersion.",
+                        contribution: "Designed the GA model, built the Flask API for real-time data communication between the game and backend, and was responsible for database design and data analysis pipeline construction.",
+                        link: "GitHub Project (In Development)",
+                        github: "https://github.com/Benson0409/GA-Adaptive-Difficulty-System",
+                        images: [
+                            "https://placehold.co/800x450/B8B8FF/FFFFFF?text=GA+System+Architecture",
+                            "https://placehold.co/800x450/CCCCFF/FFFFFF?text=Python+Backend+Data+Analysis",
+                            "https://placehold.co/800x450/DCDCDC/FFFFFF?text=Unity+Game+Interface",
+                        ],
+                        details: [
+                            { heading: "Research Objective", content: "To explore the application of genetic algorithms in adaptive game difficulty adjustment, aiming to provide a more personalized and engaging gaming experience, reduce player frustration, and maintain long-term engagement." },
+                            { heading: "Algorithm Design", content: "Detailed design of the genetic algorithm's chromosome encoding, fitness function (combining multi-dimensional player data), selection, crossover, and mutation operations to effectively explore the difficulty parameter space." },
+                            { heading: "Challenges and Optimization", content: "The main challenge was balancing the algorithm's convergence speed with the smoothness of adjustments, avoiding overly frequent or drastic difficulty changes. This was addressed by introducing multi-objective optimization and smooth transition mechanisms." },
+                        ],
+                    },
+                    {
+                        id: 'earth_guardians',
+                        title: "Earth Guardians - AR Educational Card Game",
+                        type: "AR Interactive Application",
+                        tech: "Unity, ARFoundation, ARKit, ARCore",
+                        description: "An educational game that detects physical cards and triggers interactive AR content. The goal is to raise user awareness of the importance of ecological conservation, making learning more engaging and immersive. The game features interactive AR models of various creatures and ecosystems, accompanied by voice narration.",
+                        contribution: "Developed AR detection and content trigger logic, implemented precise overlay of virtual models onto identified cards, and scripted interactive environmental education content.",
+                        link: "GitHub Project",
+                        github: "https://github.com/Benson0409/Earth-Guardians-AR-Game",
+                        images: [
+                            "https://placehold.co/800x450/87CEEB/FFFFFF?text=AR+Card+Interaction+UI",
+                            "https://placehold.co/800x450/ADD8E6/FFFFFF?text=Ecosystem+Model+Display",
+                            "https://placehold.co/800x450/B0E0E6/FFFFFF?text=Game+Education+Content",
+                        ],
+                        details: [
+                            { heading: "Educational Goals", content: "To enhance children's and teenagers' awareness of environmental protection and biodiversity through interactive AR experiences, fostering their ecological citizenship." },
+                            { heading: "Technical Implementation", content: "Utilized Unity ARFoundation for cross-platform development, accurately identifying physical cards with markers and overlaying animated 3D models and information panels. Stability of recognition under various lighting conditions was considered." },
+                            { heading: "Interaction Design", content: "Designed diverse interaction modes, such as tapping AR models for information, answering questions, and watching small animated scenes, to maintain learning appeal." },
+                        ],
+                    },
+                    {
+                        id: 'ntue_app',
+                        title: "National Taipei Living Circle APP",
+                        type: "Local Food Guide APP",
+                        tech: "React Native, Expo, JavaScript, Firebase (模擬)",
+                        description: "An application designed for students of National Taipei University of Education to view local restaurants near the campus. Features include map navigation, restaurant type filtering, favorites, and a review system, aiming to help students find and share local food information conveniently.",
+                        contribution: "Primarily responsible for the APP's code architecture and feature implementation, including frontend UI/UX design, navigation logic, data state management, and simulated backend database CRUD operations.",
+                        link: "作品集內有介紹",
+                        github: "https://github.com/Benson0409/NTUE-Food-App",
+                        images: [
+                            "https://placehold.co/400x800/FFD700/FFFFFF?text=APP+Main+Screen",
+                            "https://placehold.co/400x800/FFEC8B/FFFFFF?text=Restaurant+List+and+Filter",
+                            "https://placehold.co/400x800/FFE4B5/FFFFFF?text=Reviews+and+Favorites",
+                        ],
+                        details: [
+                            { heading: "專案動機", content: "為了解決大學生尋找校園周邊美食資訊不便的問題，提供一個整合性的行動應用解決方案。" },
+                            { heading: "技術棧選擇", content: "選擇 React Native 是為了實現跨平台開發，一次撰寫即可在 iOS 和 Android 上運行。Expo 簡化了開發和部署流程。" },
+                            { heading: "功能亮點", content: "地圖整合、基於類別的篩選、用戶評論與評分、以及個人收藏夾功能，提升了應用程式的實用性與用戶黏著度。" },
+                        ],
+                    },
+                    {
+                        id: 'nba_web',
+                        title: "NBA 網頁改編設計 / LBJ 個人網頁",
+                        type: "網頁設計與前端實務",
+                        tech: "HTML, CSS, JavaScript (原生)",
+                        description: "包含 NBA 比分賽程頁面改編和 LeBron James 個人數據網站的練習專案。旨在展示前端排版、響應式視覺設計和數據呈現能力，特別強調了資訊的清晰度與互動性。",
+                        contribution: "完整負責前端頁面的設計與實作，從概念規劃到最終的程式碼撰寫，並確保頁面在不同設備上的視覺一致性。",
+                        link: "作品集內有介紹",
+                        github: "https://github.com/Benson0409/NBA-Web-Redesign",
+                        images: [
+                            "https://placehold.co/800x450/ADD8E6/FFFFFF?text=NBA+Scores+Page",
+                            "https://placehold.co/800x450/87CEFA/FFFFFF?text=LBJ+Stats+Website",
+                            "https://placehold.co/800x450/B0C4DE/FFFFFF?text=Responsive+Design+Showcase",
+                        ],
+                        details: [
+                            { heading: "設計目標", content: "提升現有 NBA 數據頁面的用戶體驗和視覺吸引力，並為個人偶像設計一個具備專業感和數據展示能力的頁面。" },
+                            { heading: "前端技術應用", content: "純粹使用 HTML、CSS 和 JavaScript 實現所有功能，強調了對基礎前端技術的紮實掌握，包括 DOM 操作、事件處理和動畫效果。" },
+                            { heading: "響應式考量", content: "頁面設計充分考慮了響應式佈局，確保在桌面、平板和手機等不同螢幕尺寸上都能提供最佳的瀏覽體驗。" },
+                        ],
+                    },
+                ],
+                footerText: "感謝您的來訪！此作品集網站是專門為您設計的單一檔案應用程式。",
+            },
+            en: {
+                name: "Po-Sung Chien (Benson Chien)",
+                title: "Game & AI Developer | Master's Student in Digital Tech Design",
+                summary: "I am a master's student in Toy and Game Design at National Taipei University of Education (NTUE). With a solid background in C# and Unity development, I have expanded my focus to include Artificial Intelligence, backend development, and data analysis. I am passionate about translating creative concepts into functional systems and enjoy the process of solving complex problems. I possess interdisciplinary skills, allowing me to approach projects from both a designer's and an engineer's perspective.",
+                githubUrl: "https://github.com/Benson0409",
+                contactEmail: "benson5508@gmail.com",
+                sections: {
+                    about: "About Me",
+                    experience: "Experience",
+                    skills: "Technical Skills",
+                    projects: "Projects",
+                    academics: "Academic Achievements",
+                },
+                skills: [
+                    { category: "Programming Languages", items: ["C#", "Python", "SwiftUI", "C/C++", "HTML/CSS/JS"] },
+                    { category: "Game Development & Frameworks", items: ["Unity (Core)", "ARFoundation", "ARKit", "Xcode"] },
+                    { category: "Backend & Data", items: ["Flask", "MySQL", "Docker", "Pandas", "Numpy", "Matplotlib"] },
+                    { category: "Version Control", items: ["Git (GitHub)"] },
+                ],
+                experiences: [
+                    {
+                        title: "Student Association President (Digital Technology Design)",
+                        company: "National Taipei University of Education",
+                        period: "Jul 2022 - Jun 2023",
+                        description: [
+                            "Served as the communication bridge between students and department administration, assisting new students with integration.",
+                            "Planned and organized multiple events to enhance communication and team cohesion among different grades.",
+                        ],
+                    },
+                    {
+                        title: "Founder of iOS Club",
+                        company: "National Taipei University of Education",
+                        period: "Jul 2022 - Jun 2023",
+                        description: [
+                            "Planned courses and invited industry lecturers to teach Swift, promoting student participation in mobile app innovation competitions.",
+                            "Successfully encouraged students to build portfolios and practical skills through competitions.",
+                        ],
+                    },
+                    {
+                        title: "Campus CEO Marketing Intern",
+                        company: "ASUS Computer Inc.",
+                        period: "Jul 2023 - Sep 2023",
+                        description: [
+                            "Ideated and created creative product posts linked to seasonal events to increase exposure.",
+                            "Assisted with monthly expense reports and document consolidation to ensure smooth administrative processes.",
+                        ],
+                    },
+                ],
+                academicSummary: [
+                    { institution: "National Taipei University of Education", degree: "Master's Program in Toy and Game Design", period: "Sep 2024 - Present" },
+                    { institution: "National Taipei University of Education", degree: "Bachelor's in Digital Technology Design", period: "Sep 2020 - Jul 2024" },
+                ],
+                semesterGrades: {
+                    labels: ["109-1", "109-2", "110-1", "110-2", "111-1", "111-2", "112-1", "112-2", "Master 1-1"],
+                    data: [83.00, 84.04, 85.75, 86.44, 86.53, 92.24, 89.00, 93.88, 88.00], // Replace with actual grades
+                },
+                grades: [
+                    { level: "Master's GPA (Partial)", gpa: "88.00 / 100", detail: "Class Rank: 70.37% (19/27)" },
+                    { level: "Undergraduate Final GPA", gpa: "86.11 / 100", detail: "Completed 142 credits" },
+                ],
+                projects: [
+                    {
+                        id: 'forest',
+                        title: "FOURest 季の森",
+                        type: "3D AR Puzzle Game (Graduation Project)",
+                        tech: "Unity, C#, ARFoundation, XR",
+                        description: "A 3D AR puzzle game themed around the four seasons. As a core developer, I was responsible for all game programming, aiming to create an immersive puzzle experience in real-world environments using AR technology. Core gameplay includes scene recognition, mixed reality interaction, object generation, and puzzle logic.",
+                        contribution: "Responsible for all game logic, AR interaction, and system programming. Implemented scene recognition algorithms, cross-platform AR deployment, and complex state machine management to ensure smooth game operation.",
+                        link: "Featured in Portfolio",
+                        github: null,
+                        images: [
+                            "https://placehold.co/800x450/A0DA8E/FFFFFF?text=FOURest+Game+Screenshot+1",
+                            "https://placehold.co/800x450/93E4D0/FFFFFF?text=FOURest+AR+Interaction+Example",
+                            "https://placehold.co/800x450/A7C7E7/FFFFFF?text=FOURest+Puzzle+Design",
+                        ],
+                        details: [
+                            { heading: "Project Background and Goals", content: "A graduation project aiming to combine art and technology to develop an educational and interactive AR game. The goal was to demonstrate the possibilities of complex interactions in virtual and real spaces." },
+                            { heading: "Technical Challenges", content: "Compatibility of ARFoundation for cross-platform deployment, performance optimization for large 3D scenes, precise alignment of virtual and real objects, implementation of interaction logic, and management of complex puzzle states." },
+                            { heading: "Key Achievements", content: "Successfully developed a stable AR core system, implemented various innovative AR interaction mechanisms, and received high praise from the supervising professor. Demonstrated the ability to translate complex technical concepts into a smooth gaming experience." },
+                        ],
+                    },
+                    {
+                        id: 'ga_ads',
+                        title: "GA Adaptive Difficulty System (Thesis Topic)",
+                        type: "AI Research Project",
+                        tech: "Python, DEAP, Flask, MySQL, Unity",
+                        description: "Implementation of a Genetic Algorithm (GA)-based adaptive difficulty adjustment model. It dynamically adjusts game difficulty in real-time by analyzing player behavior data (kills, deaths, damage) in a Unity FPS game, aiming to balance challenge and immersion.",
+                        contribution: "Designed the GA model, built the Flask API for real-time data communication between the game and backend, and was responsible for database design and data analysis pipeline construction.",
+                        link: "GitHub Project (In Development)",
+                        github: "https://github.com/Benson0409/GA-Adaptive-Difficulty-System",
+                        images: [
+                            "https://placehold.co/800x450/B8B8FF/FFFFFF?text=GA+System+Architecture",
+                            "https://placehold.co/800x450/CCCCFF/FFFFFF?text=Python+Backend+Data+Analysis",
+                            "https://placehold.co/800x450/DCDCDC/FFFFFF?text=Unity+Game+Interface",
+                        ],
+                        details: [
+                            { heading: "Research Objective", content: "To explore the application of genetic algorithms in adaptive game difficulty adjustment, aiming to provide a more personalized and engaging gaming experience, reduce player frustration, and maintain long-term engagement." },
+                            { heading: "Algorithm Design", content: "Detailed design of the genetic algorithm's chromosome encoding, fitness function (combining multi-dimensional player data), selection, crossover, and mutation operations to effectively explore the difficulty parameter space." },
+                            { heading: "Challenges and Optimization", content: "The main challenge was balancing the algorithm's convergence speed with the smoothness of adjustments, avoiding overly frequent or drastic difficulty changes. This was addressed by introducing multi-objective optimization and smooth transition mechanisms." },
+                        ],
+                    },
+                    {
+                        id: 'earth_guardians',
+                        title: "Earth Guardians - AR Educational Card Game",
+                        type: "AR Interactive Application",
+                        tech: "Unity, ARFoundation, ARKit, ARCore",
+                        description: "An educational game that detects physical cards and triggers interactive AR content. The goal is to raise user awareness of the importance of ecological conservation, making learning more engaging and immersive. The game features interactive AR models of various creatures and ecosystems, accompanied by voice narration.",
+                        contribution: "Developed AR detection and content trigger logic, implemented precise overlay of virtual models onto identified cards, and scripted interactive environmental education content.",
+                        link: "GitHub Project",
+                        github: "https://github.com/Benson0409/Earth-Guardians-AR-Game",
+                        images: [
+                            "https://placehold.co/800x450/87CEEB/FFFFFF?text=AR+Card+Interaction+UI",
+                            "https://placehold.co/800x450/ADD8E6/FFFFFF?text=Ecosystem+Model+Display",
+                            "https://placehold.co/800x450/B0E0E6/FFFFFF?text=Game+Education+Content",
+                        ],
+                        details: [
+                            { heading: "Educational Goals", content: "To enhance children's and teenagers' awareness of environmental protection and biodiversity through interactive AR experiences, fostering their ecological citizenship." },
+                            { heading: "Technical Implementation", content: "Utilized Unity ARFoundation for cross-platform development, accurately identifying physical cards with markers and overlaying animated 3D models and information panels. Stability of recognition under various lighting conditions was considered." },
+                            { heading: "Interaction Design", content: "Designed diverse interaction modes, such as tapping AR models for information, answering questions, and watching small animated scenes, to maintain learning appeal." },
+                        ],
+                    },
+                    {
+                        id: 'ntue_app',
+                        title: "National Taipei Living Circle APP",
+                        type: "Local Food Guide APP",
+                        tech: "React Native, Expo, JavaScript, Firebase (模擬)",
+                        description: "An application designed for students of National Taipei University of Education to view local restaurants near the campus. Features include map navigation, restaurant type filtering, favorites, and a review system, aiming to help students find and share local food information conveniently.",
+                        contribution: "Primarily responsible for the APP's code architecture and feature implementation, including frontend UI/UX design, navigation logic, data state management, and simulated backend database CRUD operations.",
+                        link: "作品集內有介紹",
+                        github: "https://github.com/Benson0409/NTUE-Food-App",
+                        images: [
+                            "https://placehold.co/400x800/FFD700/FFFFFF?text=APP+Main+Screen",
+                            "https://placehold.co/400x800/FFEC8B/FFFFFF?text=Restaurant+List+and+Filter",
+                            "https://placehold.co/400x800/FFE4B5/FFFFFF?text=Reviews+and+Favorites",
+                        ],
+                        details: [
+                            { heading: "專案動機", content: "為了解決大學生尋找校園周邊美食資訊不便的問題，提供一個整合性的行動應用解決方案。" },
+                            { heading: "技術棧選擇", content: "選擇 React Native 是為了實現跨平台開發，一次撰寫即可在 iOS 和 Android 上運行。Expo 簡化了開發和部署流程。" },
+                            { heading: "功能亮點", content: "地圖整合、基於類別的篩選、用戶評論與評分、以及個人收藏夾功能，提升了應用程式的實用性與用戶黏著度。" },
+                        ],
+                    },
+                    {
+                        id: 'nba_web',
+                        title: "NBA 網頁改編設計 / LBJ 個人網頁",
+                        type: "網頁設計與前端實務",
+                        tech: "HTML, CSS, JavaScript (原生)",
+                        description: "包含 NBA 比分賽程頁面改編和 LeBron James 個人數據網站的練習專案。旨在展示前端排版、響應式視覺設計和數據呈現能力，特別強調了資訊的清晰度與互動性。",
+                        contribution: "完整負責前端頁面的設計與實作，從概念規劃到最終的程式碼撰寫，並確保頁面在不同設備上的視覺一致性。",
+                        link: "作品集內有介紹",
+                        github: "https://github.com/Benson0409/NBA-Web-Redesign",
+                        images: [
+                            "https://placehold.co/800x450/ADD8E6/FFFFFF?text=NBA+Scores+Page",
+                            "https://placehold.co/800x450/87CEFA/FFFFFF?text=LBJ+Stats+Website",
+                            "https://placehold.co/800x450/B0C4DE/FFFFFF?text=Responsive+Design+Showcase",
+                        ],
+                        details: [
+                            { heading: "設計目標", content: "提升現有 NBA 數據頁面的用戶體驗和視覺吸引力，並為個人偶像設計一個具備專業感和數據展示能力的頁面。" },
+                            { heading: "前端技術應用", content: "純粹使用 HTML、CSS 和 JavaScript 實現所有功能，強調了對基礎前端技術的紮實掌握，包括 DOM 操作、事件處理和動畫效果。" },
+                            { heading: "響應式考量", content: "頁面設計充分考慮了響應式佈局，確保在桌面、平板和手機等不同螢幕尺寸上都能提供最佳的瀏覽體驗。" },
+                        ],
+                    },
+                ],
+                footerText: "感謝您的來訪！此作品集網站是專門為您設計的單一檔案應用程式。",
+            },
+        };
+
+        // --- 主元件 ---
+        const App = () => {
+            const [lang, setLang] = useState('zh');
+            const [currentPage, setCurrentPage] = useState('home'); // 'home' 或 'projectDetail'
+            const [selectedProjectId, setSelectedProjectId] = useState(null);
+            const t = useMemo(() => portfolioData[lang], [lang]);
+
+            // LLM 相關狀態
+            const [analysisText, setAnalysisText] = useState(null);
+            const [isAnalyzing, setIsAnalyzing] = useState(false);
+            const [currentProjectTitle, setCurrentProjectTitle] = useState(null);
+
+            // 語言切換函數
+            const toggleLanguage = () => {
+                setLang(currentLang => currentLang === 'zh' ? 'en' : 'zh');
+            };
+
+            // 導航到指定區塊
+            const scrollToSection = (id) => {
+                document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+            };
+
+            // 專案點擊進入詳細頁面
+            const handleViewProject = useCallback((projectId) => {
+                setSelectedProjectId(projectId);
+                setCurrentPage('projectDetail');
+                setAnalysisText(null); // 清除分析結果
+                window.scrollTo(0, 0); // 滾動到頂部
+            }, []);
+
+            // 返回主頁
+            const goHome = useCallback(() => {
+                setCurrentPage('home');
+                setSelectedProjectId(null);
+                setAnalysisText(null); // 清除分析結果
+                window.scrollTo(0, 0); // 滾動到頂部
+            }, []);
+
+            // 通用卡片樣式
+            const Card = ({ children, className = '' }) => (
+                <div className={`p-6 bg-white/90 backdrop-blur-sm border border-gray-100 rounded-xl shadow-lg hover:shadow-xl transition duration-300 ${className}`}>
+                    {children}
+                </div>
+            );
+
+            // --- 處理專案分析的函式 (LLM 呼叫) ---
+            const handleAnalyzeProject = useCallback(async (project) => {
+                // 清空舊分析並設定載入狀態
+                setCurrentProjectTitle(project.title);
+                setAnalysisText(null);
+                setIsAnalyzing(true);
+
+                const systemPrompt = "你是一位專精於遊戲開發與 AI 系統的資深技術架構師。你的任務是針對使用者提供的專案，提供一份簡潔且專業的技術分析與總結，重點說明其核心技術挑戰、創新點與潛在影響。請使用與輸入內容相同的語言（中文或英文）回應。";
+
+                const userQuery = `${project.title} (${project.type})\n技術棧: ${project.tech}\n專案描述: ${project.description}\n貢獻: ${project.contribution}\n\n請根據以上資訊，用專業的口吻撰寫一份約 3-4 段的技術分析報告。`;
+
+                try {
+                    const result = await callGeminiApi(systemPrompt, userQuery);
+                    setAnalysisText(result);
+                } catch (error) {
+                    console.error("Gemini API Error:", error);
+                    setAnalysisText(lang === 'zh'
+                        ? `分析失敗：無法連線到 AI 服務。錯誤：${error.message}`
+                        : `Analysis failed: Could not connect to AI service. Error: ${error.message}`
+                    );
+                } finally {
+                    setIsAnalyzing(false);
+                }
+
+                // 滾動到分析結果區域 (如果存在)
+                setTimeout(() => {
+                    document.getElementById('analysis-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 100);
+
+            }, [lang]);
+
+
+            // --- 區塊元件: 個人簡介 (AboutSection) ---
+            const AboutSection = () => (
+                <section id="about" className="py-16 md:py-24">
+                    <div className="max-w-4xl mx-auto px-4 text-center">
+                        {/* 顯示個人照片的佔位符 */}
+                        <div className="w-32 h-32 mx-auto mb-6 bg-purple-200 rounded-full flex items-center justify-center border-4 border-purple-500 shadow-xl">
+                            <i className="fas fa-user-astronaut text-4xl text-purple-600"></i>
+                        </div>
+
+                        <h1 className="text-4xl md:text-6xl font-extrabold text-gray-900 mb-2">{t.name}</h1>
+                        <p className="text-xl md:text-2xl font-semibold text-purple-600 mb-8">{t.title}</p>
+                        <p className="text-gray-700 text-lg leading-relaxed mb-8">{t.summary}</p>
+
+                        <div className="flex justify-center space-x-6 text-gray-600">
+                            <a href={t.githubUrl} target="_blank" rel="noopener noreferrer" className="flex items-center space-x-2 text-purple-700 hover:text-purple-900 transition duration-150 font-medium">
+                                <i className="fab fa-github w-6 h-6"></i>
+                                <span>GitHub: Benson0409</span>
+                            </a>
+                            <a href={`mailto:${t.contactEmail}`} className="flex items-center space-x-2 text-purple-700 hover:text-purple-900 transition duration-150 font-medium">
+                                <i className="fas fa-envelope w-6 h-6"></i>
+                                <span>{t.contactEmail}</span>
+                            </a>
+                        </div>
+                    </div>
+                </section>
+            );
+
+            // --- 區塊元件: 個人經歷 (ExperienceSection) ---
+            const ExperienceSection = () => (
+                <section id="experience" className="py-16 bg-gray-50">
+                    <div className="max-w-4xl mx-auto px-4">
+                        <h2 className="text-3xl font-bold text-gray-800 text-center mb-12 border-b-4 border-purple-500 inline-block px-4 pb-2">{t.sections.experience}</h2>
+                        <div className="space-y-12">
+                            {t.experiences.map((exp, index) => (
+                                <div key={index} className="flex relative items-start">
+                                    {/* 時間線裝飾 */}
+                                    <div className="h-full w-0.5 bg-purple-300 absolute left-3.5 top-0 bottom-0"></div>
+                                    <div className="w-7 h-7 bg-purple-600 rounded-full border-4 border-white z-10 flex items-center justify-center text-white">
+                                        <i className="fas fa-briefcase text-xs"></i>
+                                    </div>
+                                    <Card className="ml-6 flex-1 hover:border-purple-500 hover:shadow-2xl transition-all duration-300">
+                                        <h3 className="text-xl font-bold text-gray-800">{exp.title}</h3>
+                                        <p className="text-purple-600 font-semibold mb-1">{exp.company}</p>
+                                        <p className="text-sm text-gray-500 mb-4">{exp.period}</p>
+                                        <ul className="list-disc list-inside space-y-2 text-gray-700">
+                                            {exp.description.map((desc, i) => (
+                                                <li key={i}>{desc}</li>
+                                            ))}
+                                        </ul>
+                                    </Card>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            );
+
+
+            // --- 區塊元件: 技術技能 (SkillsSection) ---
+            const SkillsSection = () => (
+                <section id="skills" className="py-16 md:py-20">
+                    <div className="max-w-6xl mx-auto px-4">
+                        <h2 className="text-3xl font-bold text-gray-800 text-center mb-12 border-b-4 border-purple-500 inline-block px-4 pb-2">{t.sections.skills}</h2>
+                        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+                            {t.skills.map((skillGroup, index) => (
+                                <Card key={index} className="flex flex-col items-center text-center">
+                                    <h3 className="text-xl font-semibold text-purple-700 mb-4 border-b pb-2 w-full">{skillGroup.category}</h3>
+                                    <ul className="space-y-2 w-full">
+                                        {skillGroup.items.map((item, i) => (
+                                            <li key={i} className="text-gray-700 bg-purple-50/50 p-2 rounded-md font-medium">{item}</li>
+                                        ))}
+                                    </ul>
+                                </Card>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            );
+
+            // --- 區塊元件: 專案作品 (ProjectsSection) ---
+            const ProjectsSection = () => (
+                <section id="projects" className="py-16 bg-gray-50">
+                    <div className="max-w-6xl mx-auto px-4">
+                        <h2 className="text-3xl font-bold text-gray-800 text-center mb-12 border-b-4 border-purple-500 inline-block px-4 pb-2">{t.sections.projects}</h2>
+
+                        {/* LLM 分析顯示區域 */}
+                        {analysisText && (
+                            <Card id="analysis-result" className="mb-10 border-2 border-purple-500 bg-purple-100">
+                                <h3 className="text-2xl font-bold text-purple-700 mb-4 border-b pb-2">
+                                    {lang === 'zh' ? `✨ ${currentProjectTitle} 技術分析報告` : `✨ Technical Analysis for ${currentProjectTitle}`}
+                                </h3>
+                                <div className="text-gray-700 whitespace-pre-wrap leading-relaxed">
+                                    {analysisText}
+                                </div>
+                                <button
+                                    onClick={() => setAnalysisText(null)}
+                                    className="mt-4 text-sm text-red-600 hover:text-red-800 font-medium"
+                                >
+                                    {lang === 'zh' ? '關閉分析' : 'Close Analysis'}
+                                </button>
+                            </Card>
+                        )}
+
+                        {/* 專案卡片列表 */}
+                        <div className="grid md:grid-cols-2 gap-10">
+                            {t.projects.map((project, index) => (
+                                <Card key={index} className="hover:border-purple-300 transform hover:scale-[1.02] flex flex-col justify-between">
+                                    <div>
+                                        <h3 className="text-2xl font-bold text-purple-700 mb-2">{project.title}</h3>
+                                        <p className="text-sm font-semibold text-gray-500 mb-4">[{project.type}]</p>
+                                        <div className="mb-4 space-y-2">
+                                            <p className="text-gray-800 font-medium">
+                                                {lang === 'zh' ? '技術棧：' : 'Tech Stack: '}<span className="text-sm text-purple-600 font-mono bg-purple-100 px-2 py-0.5 rounded">{project.tech}</span>
+                                            </p>
+                                            <p className="text-gray-700 leading-relaxed line-clamp-3">{project.description}</p>
+                                        </div>
+                                    </div>
+
+                                    <div className="pt-4 border-t mt-4 flex justify-between items-center">
+                                        <button
+                                            onClick={() => handleViewProject(project.id)}
+                                            className="ml-0 flex items-center bg-purple-100 text-purple-600 px-4 py-2 rounded-full text-sm font-semibold hover:bg-purple-200 transition duration-150 shadow-md"
+                                        >
+                                            <i className="fas fa-arrow-right mr-2"></i>
+                                            {lang === 'zh' ? '查看細節' : 'View Details'}
+                                        </button>
+                                        <button
+                                            onClick={() => handleAnalyzeProject(project)}
+                                            disabled={isAnalyzing}
+                                            className="ml-4 flex items-center bg-purple-600 text-white px-4 py-2 rounded-full text-sm font-semibold hover:bg-purple-700 transition duration-150 disabled:bg-gray-400 disabled:cursor-not-allowed shadow-md"
+                                        >
+                                            {isAnalyzing && currentProjectTitle === project.title ? (
+                                                <i className="fas fa-spinner fa-spin -ml-1 mr-3"></i>
+                                            ) : (
+                                                '✨'
+                                            )}
+                                            {lang === 'zh' ? '技術分析' : 'Tech Analysis'}
+                                        </button>
+                                    </div>
+                                </Card>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            );
+
+            // --- 元件: 成績折線圖 (GradeChart) ---
+            const GradeChart = () => {
+                const chartRef = useRef(null);
+                const chartInstanceRef = useRef(null);
+
+                useEffect(() => {
+                    if (chartInstanceRef.current) {
+                        chartInstanceRef.current.destroy(); // 銷毀舊圖表
+                    }
+
+                    const ctx = chartRef.current.getContext('2d');
+
+                    chartInstanceRef.current = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: t.semesterGrades.labels,
+                            datasets: [{
+                                label: lang === 'zh' ? '學期平均成績' : 'Semester Average Grade',
+                                data: t.semesterGrades.data,
+                                borderColor: 'rgb(109, 40, 217)', // purple-700
+                                backgroundColor: 'rgba(109, 40, 217, 0.1)',
+                                borderWidth: 3,
+                                pointBackgroundColor: 'rgb(109, 40, 217)',
+                                pointRadius: 5,
+                                tension: 0.3 // 曲線平滑
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false, // 允許容器控制大小
+                            scales: {
+                                y: {
+                                    min: 70,
+                                    max: 100,
+                                    title: {
+                                        display: true,
+                                        text: lang === 'zh' ? '成績 (分數)' : 'Grade (Score)',
+                                        color: '#4b5563'
+                                    },
+                                    grid: {
+                                        color: 'rgba(0, 0, 0, 0.05)'
+                                    }
+                                },
+                                x: {
+                                    title: {
+                                        display: true,
+                                        text: lang === 'zh' ? '學期' : 'Semester',
+                                        color: '#4b5563'
+                                    },
+                                    grid: {
+                                        display: false
+                                    }
+                                }
+                            },
+                            plugins: {
+                                legend: {
+                                    display: true,
+                                    position: 'top',
+                                    labels: {
+                                        color: '#1f2937'
+                                    }
+                                },
+                                tooltip: {
+                                    mode: 'index',
+                                    intersect: false,
+                                }
+                            }
+                        }
+                    });
+
+                    // 清理函數
+                    return () => {
+                        if (chartInstanceRef.current) {
+                            chartInstanceRef.current.destroy();
+                        }
+                    };
+                }, [lang, t.semesterGrades]); // 依賴於語言和數據
+
+                return (
+                    <div className="h-96 w-full p-4">
+                        <canvas ref={chartRef}></canvas>
+                    </div>
+                );
+            };
+
+
+            // --- 區塊元件: 學術成就 (AcademicsSection) ---
+            const AcademicsSection = () => (
+                <section id="academics" className="py-16 md:py-20">
+                    <div className="max-w-6xl mx-auto px-4">
+                        <h2 className="text-3xl font-bold text-gray-800 text-center mb-12 border-b-4 border-purple-500 inline-block px-4 pb-2">{t.sections.academics}</h2>
+                        <div className="grid md:grid-cols-2 gap-8 mb-12">
+                            {t.academicSummary.map((edu, index) => (
+                                <Card key={index} className="hover:border-purple-300">
+                                    <h3 className="text-xl font-bold text-purple-700">{edu.institution}</h3>
+                                    <p className="text-lg text-gray-800 font-semibold mb-2">{edu.degree}</p>
+                                    <p className="text-sm text-gray-500">{edu.period}</p>
+                                </Card>
+                            ))}
+                        </div>
+
+                        <div className="max-w-4xl mx-auto">
+                            <h3 className="text-2xl font-semibold text-gray-800 mb-6 border-l-4 border-purple-500 pl-3">
+                                {lang === 'zh' ? '成績總覽與變化' : 'Grade Overview & Progression'}
+                            </h3>
+                            <Card className="shadow-2xl mb-8">
+                                <GradeChart />
+                            </Card>
+
+                            <div className="space-y-6">
+                                {t.grades.map((grade, index) => (
+                                    <div key={index} className="flex justify-between items-center p-4 bg-purple-50 rounded-lg shadow-inner">
+                                        <div className="text-lg font-medium text-gray-700">
+                                            {grade.level}
+                                            <p className="text-xs text-gray-500 mt-0.5">{grade.detail}</p>
+                                        </div>
+                                        <div className="text-2xl font-extrabold text-purple-800 bg-purple-200 px-4 py-1 rounded-full">
+                                            {grade.gpa}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            );
+
+            // --- 元件: 專案詳細頁面 (ProjectDetailView) ---
+            const ProjectDetailView = ({ projectId }) => {
+                const project = t.projects.find(p => p.id === projectId);
+                const [currentImageIndex, setCurrentImageIndex] = useState(0);
+
+                if (!project) return <div className="text-center py-20 text-xl text-red-600">{lang === 'zh' ? '專案不存在' : 'Project not found'}</div>;
+
+                const nextImage = () => setCurrentImageIndex((prevIndex) => (prevIndex + 1) % project.images.length);
+                const prevImage = () => setCurrentImageIndex((prevIndex) => (prevIndex - 1 + project.images.length) % project.images.length);
+
+                return (
+                    <section className="py-16 md:py-20 max-w-7xl mx-auto px-4">
+                        <button onClick={goHome} className="mb-8 text-purple-600 hover:text-purple-800 font-semibold transition duration-150 flex items-center">
+                            <i className="fas fa-arrow-left mr-2"></i> {lang === 'zh' ? '返回專案列表' : 'Back to Projects'}
+                        </button>
+
+                        <h1 className="text-4xl font-extrabold text-gray-900 mb-2">{project.title}</h1>
+                        <p className="text-xl font-semibold text-purple-600 mb-8">[{project.type}]</p>
+
+                        {/* 圖片輪播區 */}
+                        <Card className="p-0 overflow-hidden shadow-2xl mb-12">
+                            <div className="relative">
+                                <img
+                                    src={project.images[currentImageIndex]}
+                                    alt={project.title + ' image ' + (currentImageIndex + 1)}
+                                    className="w-full h-auto object-cover"
+                                    onError={(e) => { e.target.onerror = null; e.target.src = "https://placehold.co/800x450/CCCCCC/333333?text=Image+Not+Available"; }}
+                                />
+                                {project.images.length > 1 && (
+                                    <>
+                                        <button onClick={prevImage} className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-black/50 hover:bg-black/75 text-white p-3 rounded-full transition"><i className="fas fa-chevron-left"></i></button>
+                                        <button onClick={nextImage} className="absolute right-4 top-1/2 transform -translate-y-1/2 bg-black/50 hover:bg-black/75 text-white p-3 rounded-full transition"><i className="fas fa-chevron-right"></i></button>
+                                        <div className="absolute bottom-4 left-0 right-0 flex justify-center space-x-2">
+                                            {project.images.map((_, index) => (
+                                                <div key={index} className={`w-3 h-3 rounded-full transition-all ${index === currentImageIndex ? 'bg-purple-500 w-5' : 'bg-white/50'}`}></div>
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </Card>
+
+                        <div className="grid lg:grid-cols-3 gap-8 mb-12">
+                            {/* 總覽與連結 */}
+                            <div className="lg:col-span-2 space-y-6">
+                                <h3 className="text-2xl font-bold text-gray-800 border-b pb-2 mb-4">{lang === 'zh' ? '專案概述' : 'Project Overview'}</h3>
+                                <p className="text-gray-700 leading-relaxed">{project.description}</p>
+
+                                {project.details.map((detail, index) => (
+                                    <div key={index}>
+                                        <h4 className="text-xl font-semibold text-purple-700 mt-4 mb-2">{detail.heading}</h4>
+                                        <p className="text-gray-700">{detail.content}</p>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* 技術側邊欄 */}
+                            <Card className="lg:col-span-1 bg-purple-50 border-purple-200 h-fit sticky top-24">
+                                <h3 className="text-2xl font-bold text-purple-700 mb-4 border-b pb-2">{lang === 'zh' ? '技術與貢獻' : 'Tech & Contribution'}</h3>
+                                <div className="space-y-4">
+                                    <p className="font-medium text-gray-800">
+                                        {lang === 'zh' ? '核心技術：' : 'Tech Stack:'} <span className="block mt-1 font-mono text-purple-600 bg-purple-100 p-2 rounded">{project.tech}</span>
+                                    </p>
+                                    <p className="font-medium text-gray-800">
+                                        {lang === 'zh' ? '我的貢獻：' : 'My Role:'} <span className="block mt-1 text-gray-700">{project.contribution}</span>
+                                    </p>
+                                    {project.github && (
+                                        <a href={project.github} target="_blank" rel="noopener noreferrer" className="block text-center bg-gray-800 text-white py-3 rounded-lg hover:bg-gray-700 transition duration-150 font-semibold">
+                                            <i className="fab fa-github mr-2"></i> {lang === 'zh' ? '前往 GitHub 倉庫' : 'View on GitHub'}
+                                        </a>
+                                    )}
+                                </div>
+                            </Card>
+                        </div>
+
+                        <div className="text-center pt-8 border-t border-gray-200">
+                            <button onClick={goHome} className="bg-purple-600 text-white px-8 py-3 rounded-full text-lg font-semibold hover:bg-purple-700 transition duration-150 shadow-lg">
+                                {lang === 'zh' ? '繼續查看其他作品' : 'Explore More Projects'}
+                            </button>
+                        </div>
+                    </section>
+                );
+            };
+
+            // --- 導航列 (Header) ---
+            const Header = () => (
+                <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md shadow-md">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex justify-between items-center">
+                        <div className="text-xl font-bold text-purple-800 cursor-pointer" onClick={goHome}>
+                            {t.name.split(' ')[0]}
+                        </div>
+
+                        {currentPage === 'home' && (
+                            <nav className="hidden md:flex space-x-6">
+                                {Object.entries(t.sections).map(([id, label]) => (
+                                    <button
+                                        key={id}
+                                        onClick={() => scrollToSection(id)}
+                                        className="text-gray-700 hover:text-purple-600 font-medium transition duration-150 relative group"
+                                    >
+                                        {label}
+                                        <span className="absolute left-0 bottom-0 w-full h-0.5 bg-purple-600 transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300"></span>
+                                    </button>
+                                ))}
+                            </nav>
+                        )}
+
+                        {currentPage === 'projectDetail' && (
+                            <div className="text-lg font-semibold text-gray-700">
+                                {lang === 'zh' ? '專案詳情' : 'Project Details'}
+                            </div>
+                        )}
+
+                        <button
+                            onClick={toggleLanguage}
+                            className="flex items-center space-x-1 bg-purple-100 text-purple-600 hover:bg-purple-200 px-3 py-1.5 rounded-full text-sm font-semibold transition duration-150"
+                        >
+                            <i className="fas fa-language"></i>
+                            <span>{lang === 'zh' ? 'EN / 英文' : '中 / Chinese'}</span>
+                        </button>
+                    </div>
+                </header>
+            );
+
+            // --- 頁腳 (Footer) ---
+            const Footer = () => (
+                <footer className="bg-gray-800 text-white py-10">
+                    <div className="max-w-7xl mx-auto px-4 text-center">
+                        <p className="mb-4 text-gray-400">{t.footerText}</p>
+                        <div className="flex justify-center space-x-6">
+                            <a href={t.githubUrl} target="_blank" rel="noopener noreferrer" className="text-gray-300 hover:text-purple-400 transition duration-150 flex items-center space-x-2">
+                                <i className="fab fa-github w-6 h-6"></i>
+                                <span className="font-semibold">Benson0409</span>
+                            </a>
+                            <a href={`mailto:${t.contactEmail}`} className="text-gray-300 hover:text-purple-400 transition duration-150 flex items-center space-x-2">
+                                <i className="fas fa-envelope w-6 h-6"></i>
+                                <span>{t.contactEmail}</span>
+                            </a>
+                        </div>
+                    </div>
+                </footer>
+            );
+
+            // --- 主要內容渲染 ---
+            const renderContent = () => {
+                if (currentPage === 'projectDetail') {
+                    return <ProjectDetailView projectId={selectedProjectId} />;
+                }
+
+                return (
+                    <div className="fade-enter fade-enter-active">
+                        <div className="bg-hero">
+                            <AboutSection />
+                        </div>
+                        <ExperienceSection /> {/* 新增的經歷區塊 */}
+                        <SkillsSection />
+                        <ProjectsSection />
+                        <AcademicsSection />
+                    </div>
+                );
+            };
+
+
+            // --- 應用程式主體 ---
+            return (
+                <div className="min-h-screen font-sans bg-gray-100 text-gray-900">
+                    <style>
+                        {`
+                        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Noto+Sans+TC:wght@100..900&display=swap');
+                        body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
+                        html { scroll-behavior: smooth; }
+                        .bg-hero {
+                            background-color: #f3f4f6;
+                            background-image: radial-gradient(circle at 100% 100%, #ffffff 0, #ffffff 13%, transparent 13%),
+                                              radial-gradient(circle at 0 0, #ffffff 0, #ffffff 13%, transparent 13%),
+                                              radial-gradient(circle at 100% 0, #f0f0ff 0, #f0f0ff 13%, transparent 13%),
+                                              radial-gradient(circle at 0 100%, #f0f0ff 0, #f0f0ff 13%, transparent 13%);
+                        }
+                        .line-clamp-3 {
+                            display: -webkit-box;
+                            -webkit-line-clamp: 3;
+                            -webkit-box-orient: vertical;  
+                            overflow: hidden;
+                        }
+                        `}
+                    </style>
+
+                    <Header />
+
+                    <main className="pt-16">
+                        {renderContent()}
+                    </main>
+
+                    <Footer />
+                </div>
+            );
+        };
+
+        // --- 啟動應用程式 (使用 React 18 的 createRoot 語法) ---
+        // 確保在 window.onload 或 DOMContentLoaded 之後執行，以確保 Chart.js 已經載入
+        window.onload = function () {
+            const domNode = document.getElementById('root');
+            const root = ReactDOM.createRoot(domNode);
+            root.render(
+                <React.StrictMode>
+                    <App />
+                </React.StrictMode>
+            );
+        };
+
+
+    </script>
+</body>
+
+</html>
